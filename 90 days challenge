@@ -1,0 +1,476 @@
+import React, { useState, useEffect } from 'react';
+import { Calendar, TrendingUp, Award, BarChart3, Droplets, Moon, Dumbbell } from 'lucide-react';
+
+export default function Tracker90Day() {
+  const [trackerData, setTrackerData] = useState([]);
+  const [activeTab, setActiveTab] = useState('tracker');
+
+  // Initialize 90 days starting tomorrow
+  useEffect(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+
+    const initial = [];
+    for (let i = 0; i < 90; i++) {
+      const date = new Date(tomorrow);
+      date.setDate(date.getDate() + i);
+      initial.push({
+        date: date.toISOString().split('T')[0],
+        day: date.toLocaleDateString('en-US', { weekday: 'long' }),
+        boxing: null,
+        gym: null,
+        diet: null,
+        steps: '',
+        water: '',
+        business: null,
+        reading: null,
+        sleep: '',
+        skincare: null,
+        meditation: null,
+        weight: ''
+      });
+    }
+    setTrackerData(initial);
+  }, []);
+
+  const updateField = (index, field, value) => {
+    const updated = [...trackerData];
+    updated[index][field] = value;
+    setTrackerData(updated);
+  };
+
+  const calculateComplete = (day) => {
+    return (
+      day.boxing === 1 &&
+      day.gym === 1 &&
+      day.diet === 1 &&
+      (day.steps !== '' && parseFloat(day.steps) >= 20000) &&
+      (day.water !== '' && parseFloat(day.water) >= 3) &&
+      day.business === 1 &&
+      day.reading === 1 &&
+      (day.sleep !== '' && parseFloat(day.sleep) >= 7) &&
+      day.skincare === 1 &&
+      day.meditation === 1
+    ) ? 1 : 0;
+  };
+
+  const calculateStreak = (index) => {
+    let streak = 0;
+    for (let i = 0; i <= index; i++) {
+      if (calculateComplete(trackerData[i]) === 1) {
+        streak++;
+      } else {
+        streak = 0;
+      }
+    }
+    return streak;
+  };
+
+  const getCurrentStreak = () => {
+    let streak = 0;
+    for (let i = trackerData.length - 1; i >= 0; i--) {
+      if (calculateComplete(trackerData[i]) === 1) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  };
+
+  const getBestStreak = () => {
+    let maxStreak = 0;
+    let currentStreak = 0;
+    trackerData.forEach(day => {
+      if (calculateComplete(day) === 1) {
+        currentStreak++;
+        if (currentStreak > maxStreak) {
+          maxStreak = currentStreak;
+        }
+      } else {
+        currentStreak = 0;
+      }
+    });
+    return maxStreak;
+  };
+
+  const getCellColor = (value, isNumeric = false) => {
+    if (value === null || value === '') return 'bg-yellow-100';
+    if (isNumeric) return 'bg-white';
+    return value === 1 ? 'bg-green-100' : 'bg-red-100';
+  };
+
+  const getWeeklySummary = () => {
+    const weeks = [];
+    for (let i = 0; i < 13; i++) {
+      const start = i * 7;
+      const end = Math.min(start + 7, 90);
+      const weekData = trackerData.slice(start, end);
+      
+      const totalComplete = weekData.reduce((sum, d) => sum + calculateComplete(d), 0);
+      const avgWater = weekData.filter(d => d.water !== '').reduce((sum, d) => sum + parseFloat(d.water), 0) / weekData.filter(d => d.water !== '').length || 0;
+      const avgSleep = weekData.filter(d => d.sleep !== '').reduce((sum, d) => sum + parseFloat(d.sleep), 0) / weekData.filter(d => d.sleep !== '').length || 0;
+      const avgSteps = weekData.filter(d => d.steps !== '').reduce((sum, d) => sum + parseFloat(d.steps), 0) / weekData.filter(d => d.steps !== '').length || 0;
+      const avgWeight = weekData.filter(d => d.weight !== '').reduce((sum, d) => sum + parseFloat(d.weight), 0) / weekData.filter(d => d.weight !== '').length || 0;
+
+      weeks.push({
+        weekStart: weekData[0]?.date || '',
+        weekEnd: weekData[weekData.length - 1]?.date || '',
+        totalComplete,
+        avgWater: avgWater.toFixed(1),
+        avgSleep: avgSleep.toFixed(1),
+        avgSteps: Math.round(avgSteps),
+        avgWeight: avgWeight.toFixed(1)
+      });
+    }
+    return weeks;
+  };
+
+  const getDashboardStats = () => {
+    const totalComplete = trackerData.reduce((sum, d) => sum + calculateComplete(d), 0);
+    const avgWater = trackerData.filter(d => d.water !== '').reduce((sum, d) => sum + parseFloat(d.water), 0) / trackerData.filter(d => d.water !== '').length || 0;
+    const avgSleep = trackerData.filter(d => d.sleep !== '').reduce((sum, d) => sum + parseFloat(d.sleep), 0) / trackerData.filter(d => d.sleep !== '').length || 0;
+    const totalBoxing = trackerData.reduce((sum, d) => sum + (d.boxing === 1 ? 1 : 0), 0);
+
+    return {
+      totalComplete,
+      avgWater: avgWater.toFixed(1),
+      avgSleep: avgSleep.toFixed(1),
+      totalBoxing,
+      currentStreak: getCurrentStreak(),
+      bestStreak: getBestStreak()
+    };
+  };
+
+  const renderTracker = () => (
+    <div className="overflow-x-auto">
+      <table className="min-w-full text-xs border-collapse">
+        <thead className="bg-gray-800 text-white sticky top-0">
+          <tr>
+            <th className="p-2 border">Date</th>
+            <th className="p-2 border">Day</th>
+            <th className="p-2 border">Boxing</th>
+            <th className="p-2 border">Gym</th>
+            <th className="p-2 border">Diet</th>
+            <th className="p-2 border">Steps</th>
+            <th className="p-2 border">Water (L)</th>
+            <th className="p-2 border">Business</th>
+            <th className="p-2 border">Reading</th>
+            <th className="p-2 border">Sleep (hrs)</th>
+            <th className="p-2 border">Skincare</th>
+            <th className="p-2 border">Meditation</th>
+            <th className="p-2 border">Weight (kg)</th>
+            <th className="p-2 border bg-blue-900">Complete</th>
+            <th className="p-2 border bg-purple-900">Streak</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trackerData.map((day, idx) => {
+            const complete = calculateComplete(day);
+            const streak = calculateStreak(idx);
+            
+            return (
+              <tr key={idx} className="hover:bg-gray-50">
+                <td className="p-2 border text-center">{day.date}</td>
+                <td className="p-2 border text-center">{day.day}</td>
+                <td className={`p-1 border ${getCellColor(day.boxing)}`}>
+                  <select 
+                    value={day.boxing === null ? '' : day.boxing} 
+                    onChange={(e) => updateField(idx, 'boxing', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className={`p-1 border ${getCellColor(day.gym)}`}>
+                  <select 
+                    value={day.gym === null ? '' : day.gym} 
+                    onChange={(e) => updateField(idx, 'gym', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className={`p-1 border ${getCellColor(day.diet)}`}>
+                  <select 
+                    value={day.diet === null ? '' : day.diet} 
+                    onChange={(e) => updateField(idx, 'diet', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className="p-1 border bg-white">
+                  <input 
+                    type="number" 
+                    value={day.steps} 
+                    onChange={(e) => updateField(idx, 'steps', e.target.value)}
+                    className="w-full text-center bg-transparent border-none focus:outline-none"
+                    placeholder="20000"
+                  />
+                </td>
+                <td className="p-1 border bg-white">
+                  <input 
+                    type="number" 
+                    step="0.1"
+                    value={day.water} 
+                    onChange={(e) => updateField(idx, 'water', e.target.value)}
+                    className="w-full text-center bg-transparent border-none focus:outline-none"
+                    placeholder="3.0"
+                  />
+                </td>
+                <td className={`p-1 border ${getCellColor(day.business)}`}>
+                  <select 
+                    value={day.business === null ? '' : day.business} 
+                    onChange={(e) => updateField(idx, 'business', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className={`p-1 border ${getCellColor(day.reading)}`}>
+                  <select 
+                    value={day.reading === null ? '' : day.reading} 
+                    onChange={(e) => updateField(idx, 'reading', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className="p-1 border bg-white">
+                  <input 
+                    type="number" 
+                    step="0.5"
+                    value={day.sleep} 
+                    onChange={(e) => updateField(idx, 'sleep', e.target.value)}
+                    className="w-full text-center bg-transparent border-none focus:outline-none"
+                    placeholder="7.0"
+                  />
+                </td>
+                <td className={`p-1 border ${getCellColor(day.skincare)}`}>
+                  <select 
+                    value={day.skincare === null ? '' : day.skincare} 
+                    onChange={(e) => updateField(idx, 'skincare', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className={`p-1 border ${getCellColor(day.meditation)}`}>
+                  <select 
+                    value={day.meditation === null ? '' : day.meditation} 
+                    onChange={(e) => updateField(idx, 'meditation', e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="w-full bg-transparent text-center border-none focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-</option>
+                    <option value="1">1</option>
+                    <option value="0">0</option>
+                  </select>
+                </td>
+                <td className="p-1 border bg-white">
+                  <input 
+                    type="number" 
+                    step="0.1"
+                    value={day.weight} 
+                    onChange={(e) => updateField(idx, 'weight', e.target.value)}
+                    className="w-full text-center bg-transparent border-none focus:outline-none"
+                    placeholder="70.0"
+                  />
+                </td>
+                <td className={`p-2 border text-center font-bold ${complete === 1 ? 'bg-green-200' : 'bg-gray-100'}`}>
+                  {complete}
+                </td>
+                <td className={`p-2 border text-center font-bold ${streak > 0 ? 'bg-purple-200' : 'bg-gray-100'}`}>
+                  {streak}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const renderWeekly = () => {
+    const weeks = getWeeklySummary();
+    return (
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm border-collapse">
+          <thead className="bg-gray-800 text-white">
+            <tr>
+              <th className="p-3 border">Week Start</th>
+              <th className="p-3 border">Week End</th>
+              <th className="p-3 border">Complete Days</th>
+              <th className="p-3 border">Avg Water (L)</th>
+              <th className="p-3 border">Avg Sleep (hrs)</th>
+              <th className="p-3 border">Avg Steps</th>
+              <th className="p-3 border">Avg Weight (kg)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, idx) => (
+              <tr key={idx} className="hover:bg-gray-50">
+                <td className="p-3 border text-center">{week.weekStart}</td>
+                <td className="p-3 border text-center">{week.weekEnd}</td>
+                <td className="p-3 border text-center font-bold">{week.totalComplete}/7</td>
+                <td className="p-3 border text-center">{week.avgWater}</td>
+                <td className="p-3 border text-center">{week.avgSleep}</td>
+                <td className="p-3 border text-center">{week.avgSteps}</td>
+                <td className="p-3 border text-center">{week.avgWeight}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  const renderDashboard = () => {
+    const stats = getDashboardStats();
+    return (
+      <div className="p-6 space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-lg shadow-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm opacity-90">Total Complete Days</p>
+                <p className="text-4xl font-bold mt-2">{stats.totalComplete}</p>
+                <p className="text-sm mt-1">out of 90 days</p>
+              </div>
+              <Calendar className="w-12 h-12 opacity-80" />
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-purple-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm opacity-90">Best Streak</p>
+                <p className="text-4xl font-bold mt-2">{stats.bestStreak}</p>
+                <p className="text-sm mt-1">days in a row</p>
+              </div>
+              <Award className="w-12 h-12 opacity-80" />
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-green-500 to-green-600 text-white p-6 rounded-lg shadow-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm opacity-90">Current Streak</p>
+                <p className="text-4xl font-bold mt-2">{stats.currentStreak}</p>
+                <p className="text-sm mt-1">keep it going!</p>
+              </div>
+              <TrendingUp className="w-12 h-12 opacity-80" />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white p-6 rounded-lg shadow border-2 border-blue-200">
+            <div className="flex items-center gap-3">
+              <Droplets className="w-8 h-8 text-blue-500" />
+              <div>
+                <p className="text-sm text-gray-600">Avg Water</p>
+                <p className="text-2xl font-bold text-gray-800">{stats.avgWater} L</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-lg shadow border-2 border-purple-200">
+            <div className="flex items-center gap-3">
+              <Moon className="w-8 h-8 text-purple-500" />
+              <div>
+                <p className="text-sm text-gray-600">Avg Sleep</p>
+                <p className="text-2xl font-bold text-gray-800">{stats.avgSleep} hrs</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-lg shadow border-2 border-red-200">
+            <div className="flex items-center gap-3">
+              <Dumbbell className="w-8 h-8 text-red-500" />
+              <div>
+                <p className="text-sm text-gray-600">Boxing Days</p>
+                <p className="text-2xl font-bold text-gray-800">{stats.totalBoxing}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5" />
+            Completion Progress
+          </h3>
+          <div className="space-y-2">
+            {trackerData.filter((_, i) => i % 9 === 0).map((day, idx) => {
+              const weekData = trackerData.slice(idx*9, (idx+1)*9);
+              const completeCount = weekData.filter(d => calculateComplete(d) === 1).length;
+              return (
+                <div key={idx} className="flex items-center gap-3">
+                  <span className="text-xs w-20">{day.date}</span>
+                  <div className="flex-1 bg-gray-200 rounded-full h-4">
+                    <div 
+                      className="bg-gradient-to-r from-green-400 to-green-600 h-4 rounded-full transition-all"
+                      style={{ width: `${(completeCount / 9) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-xs w-12 text-right">
+                    {completeCount}/9
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 shadow-lg">
+        <h1 className="text-3xl font-bold">90-Day Habit Tracker</h1>
+        <p className="mt-2 opacity-90">Transform your life one day at a time</p>
+      </div>
+
+      <div className="border-b bg-white shadow-sm">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex gap-1">
+            <button
+              onClick={() => setActiveTab('tracker')}
+              className={`px-6 py-3 font-medium transition-colors ${
+                activeTab === 'tracker'
+                  ? 'border-b-2 border-blue-600 text-blue-600'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Daily Tracker
+            </button>
+            <button
+              onClick={() => setActiveTab('weekly')}
+              className={`px-6 py-3 font-medium transition-colors ${
+                activeTab === 'weekly'
+                  ? 'border-b-2 border-blue-600 text-blue-600'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Weekly Summary
+            </button>
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`px-6 py-3 font-medium transition-colors ${
+                activeTab === 'dashboard'
+                  
